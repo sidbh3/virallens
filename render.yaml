@@ -1,0 +1,56 @@
+# ViralLens — Render Blueprint
+# Deploy the backend + PostgreSQL (with pgvector) on Render.
+# From the Render dashboard: New > Blueprint > connect sidbh3/virallens.
+# The frontend lives on Vercel (see docs/deploy-vercel.md / README).
+#
+# COST / FREE-TIER NOTES (verify on Render's pricing page before deploying):
+# - Web service `free`: spins down after inactivity (first request is slow),
+#   no persistent disk — uploaded files live on the ephemeral filesystem and
+#   are LOST on redeploy/restart. For real use, switch the web service to
+#   `starter` and add a persistent disk mounted at /app/storage.
+# - PostgreSQL `free`: Render's free databases expire (currently after 90
+#   days) and are deleted. For anything beyond a demo, use a paid plan.
+# - The migration runs `CREATE EXTENSION IF NOT EXISTS vector;` — Render's
+#   managed PostgreSQL supports pgvector, so no extra step is needed.
+
+services:
+  - type: web
+    name: virallens-server
+    runtime: node
+    plan: free
+    rootDir: server
+    buildCommand: npm install && npx prisma generate && npm run build
+    startCommand: npx prisma migrate deploy && node dist/index.js
+    healthCheckPath: /api/health
+    envVars:
+      - key: NODE_ENV
+        value: production
+      - key: DATABASE_URL
+        fromDatabase:
+          name: virallens-db
+          property: connectionString
+      - key: JWT_SECRET
+        generateValue: true
+      - key: JWT_EXPIRES_IN
+        value: 7d
+      - key: OPENAI_API_KEY
+        sync: false # <-- set in the Render dashboard; RAG fails without it
+      - key: OPENAI_EMBEDDING_MODEL
+        value: text-embedding-3-small
+      - key: OPENAI_CHAT_MODEL
+        value: gpt-4o-mini
+      # Set CLIENT_URL to the real Vercel frontend URL after it is deployed,
+      # e.g. https://virallens.vercel.app — CORS only allows this origin and
+      # the auth cookie is cross-site (SameSite=None in production).
+      - key: CLIENT_URL
+        value: http://localhost:3000
+      - key: STORAGE_PATH
+        value: ./storage
+      - key: MAX_FILE_SIZE_MB
+        value: "20"
+
+databases:
+  - name: virallens-db
+    databaseName: virallens
+    user: virallens
+    plan: free

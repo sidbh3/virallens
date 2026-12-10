@@ -47,14 +47,19 @@ export async function getUserById(id: string): Promise<PublicUser | null> {
 }
 
 export function cookieOptions() {
+  // Cross-site deployment (frontend on Vercel, API on Render) needs
+  // SameSite=None + Secure in production, otherwise the browser will not
+  // send the auth cookie with cross-origin fetch calls. Local dev keeps Lax.
+  const crossSite = env.nodeEnv === "production";
   return {
     httpOnly: true,
-    secure: env.nodeEnv === "production",
-    sameSite: "lax" as const,
+    secure: crossSite,
+    sameSite: (crossSite ? "none" : "lax") as "none" | "lax",
     path: "/",
     maxAge: 7 * 24 * 60 * 60 * 1000,
   };
 }
 export function clearCookieOptions() {
-  return { httpOnly: true, secure: env.nodeEnv === "production", sameSite: "lax" as const, path: "/" };
+  const crossSite = env.nodeEnv === "production";
+  return { httpOnly: true, secure: crossSite, sameSite: (crossSite ? "none" : "lax") as "none" | "lax", path: "/" };
 }

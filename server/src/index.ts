@@ -10,6 +10,9 @@ import { chatRouter } from "./routes/chat";
 import { errorHandler } from "./middleware/errorHandler";
 
 const app = express();
+// Behind Render's proxy (and any other reverse proxy): trust X-Forwarded-*
+// so secure cookies and rate limiting see the real client.
+app.set("trust proxy", 1);
 app.use(helmet());
 app.use(cors({ origin: env.clientUrl, credentials: true }));
 app.use(express.json({ limit: "1mb" }));
