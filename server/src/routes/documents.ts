@@ -3,6 +3,7 @@ import multer from "multer";
 import { env } from "../config/env";
 import { authMiddleware } from "../middleware/auth";
 import { uploadHandler, listHandler, getHandler, statusHandler, uploadVersionHandler, deleteHandler } from "../controllers/documentController";
+import { asyncHandler } from "../utils/asyncHandler";
 
 const upload = multer({
   storage: multer.memoryStorage(),
@@ -11,9 +12,9 @@ const upload = multer({
 
 export const documentsRouter = Router();
 documentsRouter.use(authMiddleware);
-documentsRouter.post("/upload", upload.single("file"), uploadHandler);
-documentsRouter.get("/", listHandler);
-documentsRouter.get("/:id", getHandler);
-documentsRouter.get("/:id/status", statusHandler);
-documentsRouter.post("/:id/versions", upload.single("file"), uploadVersionHandler);
-documentsRouter.delete("/:id", deleteHandler);
+documentsRouter.post("/upload", upload.single("file"), asyncHandler(uploadHandler));
+documentsRouter.get("/", asyncHandler(listHandler));
+documentsRouter.get("/:id", asyncHandler(getHandler));
+documentsRouter.get("/:id/status", asyncHandler(statusHandler));
+documentsRouter.post("/:id/versions", upload.single("file"), asyncHandler(uploadVersionHandler));
+documentsRouter.delete("/:id", asyncHandler(deleteHandler));

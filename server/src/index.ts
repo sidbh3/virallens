@@ -37,6 +37,13 @@ app.use("/api/documents", documentsRouter);
 app.use("/api/chat", chatRouter);
 app.use(errorHandler);
 
+// Last-resort guard: a rejection that escapes every handler must not kill
+// the process (and the user's request with a 502). Log it loudly; the
+// asyncHandler wrapper above is the real fix for route errors.
+process.on("unhandledRejection", (reason) => {
+  console.error("[fatal] unhandledRejection", reason instanceof Error ? reason.stack ?? reason.message : reason);
+});
+
 app.listen(env.port, () => {
   console.log(`ViralLens server listening on http://localhost:${env.port}`);
   if (!env.chatApiKey) console.warn("[warn] CHAT_API_KEY is not set — chat answers will fail until it is configured.");
