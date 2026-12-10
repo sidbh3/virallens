@@ -1,8 +1,9 @@
 // ViralLens — Prisma schema. PostgreSQL + pgvector.
-// The `embedding` column is declared Unsupported("vector(1536)") because
+// The `embedding` column is declared Unsupported("vector(384)") because
 // Prisma has no native vector type; it is created by the SQL migration
 // (see prisma/migrations/*/migration.sql) which enables the `vector`
-// extension and adds an ivfflat index. All vector reads/writes go through
+// extension and adds an ivfflat index. 384 dims = local MiniLM embeddings;
+// the OpenAI provider (1536 dims) needs a matching migration to switch back.
 // $queryRaw / $executeRaw with explicit casts.
 generator client {
   provider = "prisma-client-js"
@@ -83,7 +84,8 @@ model DocumentChunk {
   content     String
   // pgvector column, created in the migration. Prisma type is Unsupported,
   // so this field is never read/written through the generated client.
-  embedding   Unsupported("vector(1536)")?
+  // 384 dims = local Xenova/all-MiniLM-L6-v2 embeddings (EMBEDDING_PROVIDER=local).
+  embedding   Unsupported("vector(384)")?
   pageNumber  Int?
   chunkIndex  Int
   createdAt   DateTime        @default(now())

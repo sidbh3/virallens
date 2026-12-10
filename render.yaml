@@ -40,14 +40,15 @@ services:
         generateValue: true
       - key: JWT_EXPIRES_IN
         value: 7d
-      - key: OPENAI_API_KEY
-        sync: false # <-- embeddings (OpenAI); set in the Render dashboard
-      - key: OPENAI_EMBEDDING_MODEL
-        value: text-embedding-3-small
-      - key: OPENAI_CHAT_MODEL
-        value: gpt-4o-mini
-      # Chat answers run on Deploy (OpenAI-compatible API) — its catalogue
-      # has no embedding model, so embeddings stay on OpenAI above.
+      # Embeddings run LOCALLY (Xenova/all-MiniLM-L6-v2, 384 dims) — no key,
+      # no API calls. OpenAI is not used anywhere in this deployment.
+      - key: EMBEDDING_PROVIDER
+        value: local
+      - key: EMBEDDING_MODEL
+        value: Xenova/all-MiniLM-L6-v2
+      - key: EMBEDDING_DIMENSIONS
+        value: "384"
+      # Chat answers run on Deploy (OpenAI-compatible API).
       - key: CHAT_API_KEY
         sync: false # <-- Deploy secret key; set in the Render dashboard
       - key: CHAT_BASE_URL

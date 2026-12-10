@@ -22,7 +22,7 @@ A production-minded MVP: sign up, upload your own documents (PDF / DOCX / TXT / 
 | Frontend | Next.js 14 (App Router), React 18, TypeScript, Tailwind CSS, Axios, hand-rolled shadcn-style UI components (`client/src/components/ui`) |
 | Backend | Node.js 20, Express 4, TypeScript, JWT, Zod, Multer, bcryptjs |
 | Database | PostgreSQL 16 + pgvector, Prisma 5 |
-| AI / RAG | OpenAI `text-embedding-3-small` (1536 dims) + `gpt-4o-mini`, official `openai` SDK v4 |
+| AI / RAG | Chat: Deploy `deepseek-ai/deepseek-v4.1-flash-1017` via the OpenAI-compatible API; embeddings: local `Xenova/all-MiniLM-L6-v2` (384 dims, in-process, no key) — OpenAI is not used. |
 | Extraction | pdfjs-dist v4 (legacy build, Node), mammoth (DOCX), csv-parse (CSV), plain TXT |
 | Infra | Docker + Docker Compose, Git, env vars |
 
@@ -47,10 +47,10 @@ Request flow for a question: `POST /api/chat` → auth middleware derives `userI
 
 ## Database design
 
-- `User` (UUID PK, unique email) → `Document` (owner, `activeVersionId`) → `DocumentVersion` (version number, storage key, status, pageCount, scannedPages) → `DocumentChunk` (userId, documentId, versionId, content, `vector(1536)` embedding, pageNumber, chunkIndex)
+- `User` (UUID PK, unique email) → `Document` (owner, `activeVersionId`) → `DocumentVersion` (version number, storage key, status, pageCount, scannedPages) → `DocumentChunk` (userId, documentId, versionId, content, `vector(384)` embedding, pageNumber, chunkIndex)
 - `Conversation` → `ChatMessage` (role, content, citations as JSON)
 - Indexes on userId, documentId, activeVersionId, conversationId, and an ivfflat index on the embedding column (`vector_cosine_ops`). Deletion cascades: User → Documents → Versions → Chunks; Conversation → Messages.
-- The embedding column is `Unsupported("vector(1536)")` in Prisma (Prisma has no native vector type); it is created by the SQL migration and written/read via `$executeRaw` / `$queryRaw` with explicit `::vector` casts.
+- The embedding column is `Unsupported("vector(384)")` in Prisma (Prisma has no native vector type); it is created by the SQL migration and written/read via `$executeRaw` / `$queryRaw` with explicit `::vector` casts.
 
 ## RAG workflow
 
@@ -68,7 +68,7 @@ Node 20+, Docker + Docker Compose, an OpenAI API key.
 
 ### One-command (Docker) — the intended path for evaluators
 ```bash
-cp .env.example .env        # fill in OPENAI_API_KEY and a long JWT_SECRET
+cp .env.example .env        # fill in CHAT_API_KEY and a long JWT_SECRET
 docker compose up --build
 # Frontend: http://localhost:3000 · API: http://localhost:4000/api
 # The server container runs `prisma migrate deploy` before starting.
@@ -79,7 +79,7 @@ docker compose up --build
 # 1. Database (needs Docker, or a local Postgres 16 with pgvector)
 docker compose up db -d
 # 2. Server
-cd server && cp ../.env.example .env   # edit OPENAI_API_KEY / JWT_SECRET
+cd server && cp ../.env.example .env   # edit CHAT_API_KEY / JWT_SECRET
 npm install
 npx prisma generate
 npx prisma migrate deploy
@@ -94,7 +94,7 @@ npm run dev    # http://localhost:3000
 
 ## Environment variables
 
-See `.env.example` for the full list: `DATABASE_URL`, `JWT_SECRET`, `JWT_EXPIRES_IN`, `COOKIE_NAME`, `OPENAI_API_KEY`, `OPENAI_EMBEDDING_MODEL`, `OPENAI_CHAT_MODEL`, `EMBEDDING_DIMENSIONS`, `PORT`, `CLIENT_URL`, `STORAGE_PATH`, `MAX_FILE_SIZE_MB`, `CHUNK_TOKENS`, `CHUNK_OVERLAP`, `RETRIEVAL_TOP_K`, `RETRIEVAL_MIN_SIMILARITY`, rate-limit settings. Required vars are validated at startup; `OPENAI_API_KEY` is required for processing/chat and produces a clear error when missing.
+See `.env.example` for the full list: `DATABASE_URL`, `JWT_SECRET`, `JWT_EXPIRES_IN`, `COOKIE_NAME`, `CHAT_API_KEY`, `CHAT_BASE_URL`, `CHAT_MODEL`, `EMBEDDING_PROVIDER`, `EMBEDDING_MODEL`, `EMBEDDING_DIMENSIONS`, `PORT`, `CLIENT_URL`, `STORAGE_PATH`, `MAX_FILE_SIZE_MB`, `CHUNK_TOKENS`, `CHUNK_OVERLAP`, `RETRIEVAL_TOP_K`, `RETRIEVAL_MIN_SIMILARITY`, rate-limit settings. Required vars are validated at startup; `CHAT_API_KEY` is required for chat and produces a clear error when missing. Embeddings run locally by default and need no key.
 
 ## API documentation
 

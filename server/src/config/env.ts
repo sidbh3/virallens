@@ -19,10 +19,14 @@ function num(name: string, fallback: number): number {
  *  but any embedding/chat call fails with a clear error.
  *
  *  Chat and embeddings are separate clients so they can run on different
- *  providers. Defaults keep the original single-provider setup (everything
- *  on OPENAI_API_KEY). The deployed setup uses Deploy (OpenAI-compatible API)
- *  for chat and OpenAI for embeddings, because Deploy's model catalogue has
- *  no embedding model. */
+ *  providers. Deployed setup: Deploy (OpenAI-compatible API) for chat and
+ *  LOCAL embeddings (Xenova/all-MiniLM-L6-v2, 384 dims, no API key) —
+ *  Deploy's catalogue has no embedding model and the OpenAI account has no
+ *  credits, so local embeddings are what let the app run on the Deploy key
+ *  alone. Set EMBEDDING_PROVIDER=openai to use OpenAI embeddings instead. */
+const embeddingProviderRaw = (process.env.EMBEDDING_PROVIDER || "local").toLowerCase();
+const embeddingProvider = embeddingProviderRaw === "openai" ? "openai" : "local";
+
 export const env = {
   databaseUrl: required("DATABASE_URL"),
   jwtSecret: required("JWT_SECRET"),
@@ -33,13 +37,16 @@ export const env = {
   chatApiKey: process.env.CHAT_API_KEY || process.env.OPENAI_API_KEY || "",
   chatBaseUrl: process.env.CHAT_BASE_URL || "",
   chatModel: process.env.CHAT_MODEL || process.env.OPENAI_CHAT_MODEL || "gpt-4o-mini",
-  // Embedding provider (document + question vectors). Falls back to OPENAI_*.
+  // Embedding provider: "local" (default, no key) or "openai" (needs key).
+  embeddingProvider,
   embeddingApiKey: process.env.EMBEDDING_API_KEY || process.env.OPENAI_API_KEY || "",
   embeddingBaseUrl: process.env.EMBEDDING_BASE_URL || "",
-  embeddingModel: process.env.EMBEDDING_MODEL || process.env.OPENAI_EMBEDDING_MODEL || "text-embedding-3-small",
+  embeddingModel:
+    process.env.EMBEDDING_MODEL ||
+    (embeddingProvider === "local" ? "Xenova/all-MiniLM-L6-v2" : process.env.OPENAI_EMBEDDING_MODEL || "text-embedding-3-small"),
   openaiEmbeddingModel: process.env.EMBEDDING_MODEL || process.env.OPENAI_EMBEDDING_MODEL || "text-embedding-3-small",
   openaiChatModel: process.env.CHAT_MODEL || process.env.OPENAI_CHAT_MODEL || "gpt-4o-mini",
-  embeddingDimensions: num("EMBEDDING_DIMENSIONS", 1536),
+  embeddingDimensions: num("EMBEDDING_DIMENSIONS", embeddingProvider === "local" ? 384 : 1536),
   port: num("PORT", 4000),
   clientUrl: process.env.CLIENT_URL || "http://localhost:3000",
   nodeEnv: process.env.NODE_ENV || "development",
@@ -63,9 +70,11 @@ export function requireChatKey(): string {
 }
 
 export function requireEmbeddingKey(): string {
+  // Local embeddings need no key.
+  if (env.embeddingProvider === "local") return "";
   if (!env.embeddingApiKey) {
     throw new Error(
-      "EMBEDDING_API_KEY (or OPENAI_API_KEY) is not configured. Set it in the server environment (see .env.example) to use document processing."
+      "EMBEDDING_API_KEY (or OPENAI_API_KEY) is not configured. Set it in the server environment (see .env.example) to use OpenAI embeddings, or set EMBEDDING_PROVIDER=local."
     );
   }
   return env.embeddingApiKey;

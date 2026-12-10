@@ -24,9 +24,10 @@ app.get("/api/health", (_req, res) =>
     success: true,
     data: {
       status: "ok",
-      openaiConfigured: Boolean(env.chatApiKey && env.embeddingApiKey),
+      openaiConfigured: Boolean(env.chatApiKey && (env.embeddingProvider === "local" || env.embeddingApiKey)),
       chatConfigured: Boolean(env.chatApiKey),
-      embeddingConfigured: Boolean(env.embeddingApiKey),
+      embeddingConfigured: env.embeddingProvider === "local" ? true : Boolean(env.embeddingApiKey),
+      embeddingProvider: env.embeddingProvider,
       chatModel: env.chatModel,
       embeddingModel: env.embeddingModel,
     },
@@ -47,6 +48,6 @@ process.on("unhandledRejection", (reason) => {
 app.listen(env.port, () => {
   console.log(`ViralLens server listening on http://localhost:${env.port}`);
   if (!env.chatApiKey) console.warn("[warn] CHAT_API_KEY is not set — chat answers will fail until it is configured.");
-  if (!env.embeddingApiKey) console.warn("[warn] EMBEDDING_API_KEY is not set — document processing will fail until it is configured.");
+  if (env.embeddingProvider === "openai" && !env.embeddingApiKey) console.warn("[warn] EMBEDDING_API_KEY is not set — document processing will fail until it is configured.");
 });
 export default app;

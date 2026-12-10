@@ -1,9 +1,11 @@
 import OpenAI from "openai";
 import { env, requireChatKey, requireEmbeddingKey } from "../config/env";
+import { embedTextsLocal } from "./localEmbeddings";
 
 // Two separate OpenAI-compatible clients: chat answers and embeddings can
-// run on different providers (deployed: Deploy for chat, OpenAI for
-// embeddings — Deploy's catalogue has no embedding model).
+// run on different providers. Deployed: Deploy for chat, LOCAL embeddings
+// (see localEmbeddings.ts) — Deploy has no embedding model and OpenAI is no
+// longer used. Set EMBEDDING_PROVIDER=openai to use OpenAI embeddings.
 let chatClient: OpenAI | null = null;
 let embeddingClient: OpenAI | null = null;
 
@@ -33,6 +35,25 @@ export function getOpenAI(): OpenAI {
 }
 
 export async function embedTexts(texts: string[]): Promise<number[][]> {
+  // Local embeddings (default): in-process model, no API key or credits.
+  if (env.embeddingProvider === "local") {
+    let vectors: number[][];
+    try {
+      vectors = await embedTextsLocal(texts);
+    } catch (err) {
+      throw new Error(`Embedding generation failed: ${err instanceof Error ? err.message : "Local embedding error"}`);
+    }
+    for (const v of vectors) {
+      if (v.length !== env.embeddingDimensions) {
+        throw new Error(
+          `Embedding dimension mismatch: got ${v.length}, expected ${env.embeddingDimensions}. ` +
+            `Check EMBEDDING_MODEL / EMBEDDING_DIMENSIONS.`
+        );
+      }
+    }
+    return vectors;
+  }
+  // OpenAI embeddings (EMBEDDING_PROVIDER=openai).
   const client = getEmbeddingClient();
   const out: number[][] = [];
   // Providers cap a single embeddings request; batch in groups of 100.
