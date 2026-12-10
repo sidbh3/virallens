@@ -19,11 +19,14 @@ services:
     runtime: node
     plan: free
     # No rootDir: the repo is an npm workspaces monorepo and the only
-    # package-lock.json lives at the repo root, pinning TypeScript 5.9.3.
+    # package-lock.json lives at the repo root, pinning TypeScript 5.6.3.
     # Building inside server/ alone (npm install with no lockfile) let the
     # toolchain drift and the build failed on tsconfig moduleResolution.
     # So build from the root with `npm ci`, then step into server/.
-    buildCommand: npm ci && cd server && npx prisma generate && npm run build && cd ..
+    # --include=dev matters: Render sets NODE_ENV=production, which makes
+    # a plain `npm ci` skip devDependencies — including the @types packages
+    # tsc needs, which then fails with a cascade of TS7016 errors.
+    buildCommand: npm ci --include=dev && cd server && npx prisma generate && npm run build && cd ..
     startCommand: cd server && npx prisma migrate deploy && node dist/index.js
     healthCheckPath: /api/health
     envVars:
