@@ -7,6 +7,7 @@ import type { Conversation } from "@/types";
 import Sidebar from "@/components/Sidebar";
 import ChatPanel from "@/components/ChatPanel";
 import Button from "@/components/ui/button";
+import { ConfirmModal } from "@/components/ui/modal";
 
 export default function ChatPage() {
   const { user, loading } = useAuth({ requireAuth: true });
@@ -15,6 +16,7 @@ export default function ChatPage() {
   const [listError, setListError] = useState<string | null>(null);
   const [clearing, setClearing] = useState(false);
   const [deleting, setDeleting] = useState(false);
+  const [confirmAction, setConfirmAction] = useState<"clear" | "delete" | null>(null);
   // Remount ChatPanel to reset its local message state on new/clear.
   const [panelKey, setPanelKey] = useState(0);
 
@@ -46,7 +48,7 @@ export default function ChatPage() {
 
   const handleClear = async () => {
     if (!activeId) return;
-    if (!window.confirm("Clear all messages in this conversation?")) return;
+    setConfirmAction(null);
     setClearing(true);
     try {
       await clearConversation(activeId);
@@ -60,7 +62,7 @@ export default function ChatPage() {
 
   const handleDelete = async () => {
     if (!activeId) return;
-    if (!window.confirm("Delete this conversation and all its messages? This cannot be undone.")) return;
+    setConfirmAction(null);
     setDeleting(true);
     try {
       await deleteConversation(activeId);
@@ -106,10 +108,10 @@ export default function ChatPage() {
             </Button>
             {activeId && (
               <>
-                <Button variant="secondary" size="sm" disabled={clearing} onClick={() => void handleClear()}>
+                <Button variant="secondary" size="sm" disabled={clearing} onClick={() => setConfirmAction("clear")}>
                   {clearing ? "Clearing…" : "Clear conversation"}
                 </Button>
-                <Button variant="danger" size="sm" disabled={deleting} onClick={() => void handleDelete()}>
+                <Button variant="danger" size="sm" disabled={deleting} onClick={() => setConfirmAction("delete")}>
                   {deleting ? "Deleting…" : "Delete conversation"}
                 </Button>
               </>
@@ -125,6 +127,20 @@ export default function ChatPage() {
           <ChatPanel key={panelKey} conversationId={activeId} onConversationCreated={handleConversationCreated} />
         </div>
       </main>
+      <ConfirmModal
+        open={confirmAction !== null}
+        onClose={() => setConfirmAction(null)}
+        onConfirm={() => void (confirmAction === "clear" ? handleClear() : handleDelete())}
+        title={confirmAction === "clear" ? "Clear conversation" : "Delete conversation"}
+        description={
+          confirmAction === "clear"
+            ? "Clear all messages in this conversation?"
+            : "Delete this conversation and all its messages? This cannot be undone."
+        }
+        confirmLabel={confirmAction === "clear" ? "Clear" : "Delete"}
+        confirmVariant={confirmAction === "clear" ? "primary" : "danger"}
+        loading={clearing || deleting}
+      />
     </div>
   );
 }

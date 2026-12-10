@@ -6,6 +6,7 @@ import { useRouter } from "next/navigation";
 import { useAuth } from "@/hooks/useAuth";
 import Button from "@/components/ui/button";
 import Input from "@/components/ui/input";
+import PasswordInput from "@/components/ui/password-input";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 
 export default function LoginPage() {
@@ -59,9 +60,8 @@ export default function LoginPage() {
               required
               autoComplete="email"
             />
-            <Input
+            <PasswordInput
               label="Password"
-              type="password"
               name="password"
               value={password}
               onChange={(e) => setPassword(e.target.value)}

@@ -4,6 +4,7 @@ import { useCallback, useEffect, useRef, useState } from "react";
 import { deleteDocument, listDocuments, uploadNewVersion } from "@/services/api";
 import type { Document } from "@/types";
 import Button from "@/components/ui/button";
+import { ConfirmModal } from "@/components/ui/modal";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { validateFile } from "@/components/UploadDropzone";
 
@@ -48,6 +49,7 @@ export default function DocumentList({ refreshSignal = 0 }: DocumentListProps) {
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
   const [deletingId, setDeletingId] = useState<string | null>(null);
+  const [pendingDelete, setPendingDelete] = useState<Document | null>(null);
   const [versionUploadId, setVersionUploadId] = useState<string | null>(null);
   const [actionError, setActionError] = useState<string | null>(null);
   const fileInputRef = useRef<HTMLInputElement>(null);
@@ -82,8 +84,10 @@ export default function DocumentList({ refreshSignal = 0 }: DocumentListProps) {
     return () => clearInterval(timer);
   }, [documents, fetchDocs]);
 
-  const handleDelete = async (doc: Document) => {
-    if (!window.confirm(`Delete "${doc.originalName}" and all its versions? This cannot be undone.`)) return;
+  const handleDelete = async () => {
+    const doc = pendingDelete;
+    if (!doc) return;
+    setPendingDelete(null);
     setDeletingId(doc.id);
     setActionError(null);
     try {
@@ -210,7 +214,7 @@ export default function DocumentList({ refreshSignal = 0 }: DocumentListProps) {
                       variant="danger"
                       size="sm"
                       disabled={deletingId === doc.id}
-                      onClick={() => void handleDelete(doc)}
+                      onClick={() => setPendingDelete(doc)}
                     >
                       {deletingId === doc.id ? "Deleting…" : "Delete"}
                     </Button>
@@ -226,6 +230,20 @@ export default function DocumentList({ refreshSignal = 0 }: DocumentListProps) {
           accept=".pdf,.docx,.txt,.csv"
           className="hidden"
           onChange={(e) => void handleVersionFile(e.target.files)}
+        />
+        <ConfirmModal
+          open={pendingDelete !== null}
+          onClose={() => setPendingDelete(null)}
+          onConfirm={() => void handleDelete()}
+          title="Delete document"
+          description={
+            pendingDelete
+              ? `Delete "${pendingDelete.originalName}" and all its versions? This cannot be undone.`
+              : ""
+          }
+          confirmLabel="Delete"
+          confirmVariant="danger"
+          loading={deletingId !== null}
         />
       </CardContent>
     </Card>
