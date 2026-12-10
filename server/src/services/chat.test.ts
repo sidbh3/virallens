@@ -1,5 +1,5 @@
 import { describe, it, expect, vi, beforeEach } from "vitest";
-import { buildCitations, capChunksPerDocument, type RetrievedChunk } from "./chat";
+import { buildCitations, capChunksPerDocument, selectChunks, type RetrievedChunk } from "./chat";
 
 vi.mock("./openai", () => ({
   embedText: vi.fn(async () => new Array(1536).fill(0.01)),
@@ -71,5 +71,40 @@ describe("multi-document retrieval fairness (per-document cap)", () => {
     ];
     const capped = capChunksPerDocument(chunks, 6, 3);
     expect(capped.map((c) => c.id)).toEqual(["a1", "a2", "b1", "b2", "c1", "c2"]);
+  });
+});
+
+describe("selectChunks (strong pass + per-document fill)", () => {
+  const mk = (id: string, doc: string, sim: number): RetrievedChunk => ({
+    id,
+    documentId: doc,
+    filename: `${doc}.pdf`,
+    pageNumber: 1,
+    content: `chunk ${id}`,
+    similarity: sim,
+  });
+
+  it("a document's best passage below the threshold still gets in (comparison questions)", () => {
+    // Real case: "compare return windows" matched Acme's intro (0.378) but
+    // its returns passage scored 0.219, below the 0.25 threshold.
+    const candidates = [
+      mk("b1", "doc-b", 0.5),
+      mk("a1", "doc-a", 0.378),
+      mk("b2", "doc-b", 0.3),
+      mk("a2", "doc-a", 0.219),
+      mk("a3", "doc-a", 0.06),
+    ];
+    const picked = selectChunks(candidates, 6, 3, 0.25, 0.1);
+    expect(picked.map((c) => c.id)).toEqual(["b1", "a1", "b2", "a2"]);
+  });
+
+  it("chunks below the per-document floor stay out", () => {
+    const candidates = [mk("a1", "doc-a", 0.5), mk("b1", "doc-b", 0.4), mk("b2", "doc-b", 0.05)];
+    expect(selectChunks(candidates, 6, 3, 0.25, 0.1).map((c) => c.id)).toEqual(["a1", "b1"]);
+  });
+
+  it("a single document keeps the whole budget, including below-threshold chunks", () => {
+    const candidates = [mk("a1", "doc-a", 0.5), mk("a2", "doc-a", 0.2), mk("a3", "doc-a", 0.15)];
+    expect(selectChunks(candidates, 6, 3, 0.25, 0.1).map((c) => c.id)).toEqual(["a1", "a2", "a3"]);
   });
 });

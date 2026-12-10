@@ -60,6 +60,11 @@ export const env = {
   // per-document cap is applied, and the per-document cap itself.
   retrievalCandidates: num("RETRIEVAL_CANDIDATES", 18),
   retrievalPerDocMax: num("RETRIEVAL_PER_DOC_MAX", 3),
+  // Lower floor for the per-document fill pass (see selectChunks): a chunk
+  // below RETRIEVAL_MIN_SIMILARITY can still be included if it is among a
+  // document's best chunks, so a comparison question never silently drops
+  // a document whose most relevant passage scored modestly.
+  retrievalPerDocFloor: num("RETRIEVAL_PER_DOC_FLOOR", 0.1),
   // Cleanup job (see services/cleanup.ts): FAILED documents older than
   // this, and inactive versions older than this, are deleted with their
   // chunks and stored files. Active versions and READY documents are never

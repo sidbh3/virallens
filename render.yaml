@@ -52,6 +52,8 @@ services:
         value: "18"
       - key: RETRIEVAL_PER_DOC_MAX
         value: "3"
+      - key: RETRIEVAL_PER_DOC_FLOOR
+        value: "0.1"
       - key: CLEANUP_FAILED_AFTER_DAYS
         value: "7"
       - key: CLEANUP_INACTIVE_VERSION_AFTER_DAYS

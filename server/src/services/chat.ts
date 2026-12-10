@@ -61,6 +61,55 @@ export function capChunksPerDocument(chunks: RetrievedChunk[], total: number, pe
   return out;
 }
 
+/**
+ * Pick the chunks to send to the LLM from the candidate pool (already sorted
+ * by similarity, best first).
+ *
+ * Two passes:
+ * 1. Strong pass — every chunk at or above `minSimilarity`.
+ * 2. Per-document fill — for each document, its best remaining chunks down
+ *    to `perDocFloor`. This is what makes comparison questions work: a
+ *    question like "compare the return windows of X and Y" often matches
+ *    one document's introduction better than the other document's returns
+ *    passage, so the returns passage can score below `minSimilarity` and
+ *    would otherwise be dropped entirely. The fill pass guarantees each
+ *    represented document contributes its most relevant passages.
+ *
+ * A lone document keeps the whole budget; with several documents each is
+ * capped at `perDocMax` so none can crowd out the others.
+ */
+export function selectChunks(
+  candidates: RetrievedChunk[],
+  total: number,
+  perDocMax: number,
+  minSimilarity: number,
+  perDocFloor: number
+): RetrievedChunk[] {
+  const distinctDocs = new Set(candidates.map((c) => c.documentId)).size;
+  const perDoc = distinctDocs <= 1 ? total : perDocMax;
+  const counts = new Map<string, number>();
+  const out: RetrievedChunk[] = [];
+  const take = (c: RetrievedChunk): boolean => {
+    if (out.length >= total) return false;
+    const n = counts.get(c.documentId) ?? 0;
+    if (n >= perDoc) return false;
+    counts.set(c.documentId, n + 1);
+    out.push(c);
+    return true;
+  };
+  for (const c of candidates) {
+    if (c.similarity < minSimilarity) break; // sorted best-first
+    take(c);
+  }
+  for (const c of candidates) {
+    if (out.length >= total) break;
+    if (c.similarity < perDocFloor) break; // sorted best-first
+    if (out.includes(c)) continue;
+    take(c);
+  }
+  return out;
+}
+
 export async function retrieveChunks(
   userId: string,
   questionEmbedding: number[],
@@ -83,8 +132,7 @@ export async function retrieveChunks(
     ORDER BY c.embedding <=> ${vectorLiteral}::vector ASC
     LIMIT ${candidates}
   `;
-  const filtered = rows.filter((r) => r.similarity >= minSimilarity);
-  return capChunksPerDocument(filtered, topK, env.retrievalPerDocMax);
+  return selectChunks(rows, topK, env.retrievalPerDocMax, minSimilarity, env.retrievalPerDocFloor);
 }
 
 
