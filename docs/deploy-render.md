@@ -13,7 +13,7 @@ Repo: https://github.com/sidbh3/virallens (branch `master`).
 
 1. Render dashboard → **New + → Blueprint** → connect the `sidbh3/virallens` repo.
 2. Render reads `render.yaml` and proposes two resources:
-   - **Web Service `virallens-server`** (Node, free plan) — root `server/`, build `npm install && npx prisma generate && npm run build`, start `npx prisma migrate deploy && node dist/index.js`.
+   - **Web Service `virallens-server`** (Node, free plan) — builds from the repo root with `npm ci` (the root lockfile pins TypeScript 5.9.3; do not build inside `server/` alone, it has no lockfile), then `prisma generate` + `npm run build` in `server/`, start `npx prisma migrate deploy && node dist/index.js`.
    - **PostgreSQL `virallens-db`** (free plan).
 3. On the Blueprint review screen, fill in the one secret Render cannot generate:
    - `OPENAI_API_KEY` — your OpenAI key.

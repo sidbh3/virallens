@@ -18,9 +18,13 @@ services:
     name: virallens-server
     runtime: node
     plan: free
-    rootDir: server
-    buildCommand: npm install && npx prisma generate && npm run build
-    startCommand: npx prisma migrate deploy && node dist/index.js
+    # No rootDir: the repo is an npm workspaces monorepo and the only
+    # package-lock.json lives at the repo root, pinning TypeScript 5.9.3.
+    # Building inside server/ alone (npm install with no lockfile) let the
+    # toolchain drift and the build failed on tsconfig moduleResolution.
+    # So build from the root with `npm ci`, then step into server/.
+    buildCommand: npm ci && cd server && npx prisma generate && npm run build && cd ..
+    startCommand: cd server && npx prisma migrate deploy && node dist/index.js
     healthCheckPath: /api/health
     envVars:
       - key: NODE_ENV
