@@ -1,10 +1,12 @@
 "use client";
 
+import { useState } from "react";
 import Link from "next/link";
 import { usePathname, useRouter } from "next/navigation";
 import { useAuth } from "@/hooks/useAuth";
 import type { Conversation } from "@/types";
 import Button from "@/components/ui/button";
+import { ConfirmModal } from "@/components/ui/modal";
 
 interface SidebarProps {
   conversations?: Conversation[];
@@ -24,6 +26,7 @@ export default function Sidebar({
   const pathname = usePathname();
   const router = useRouter();
   const { user, logout } = useAuth();
+  const [confirmLogout, setConfirmLogout] = useState(false);
 
   const handleNewChat = () => {
     if (onNewChat) {
@@ -103,7 +106,7 @@ export default function Sidebar({
               <p className="truncate text-sm font-medium text-slate-900">{user.name}</p>
               <p className="truncate text-xs text-slate-500">{user.email}</p>
             </div>
-            <Button variant="ghost" size="sm" onClick={() => void logout()}>
+            <Button variant="ghost" size="sm" onClick={() => setConfirmLogout(true)}>
               Log out
             </Button>
           </div>
@@ -111,6 +114,16 @@ export default function Sidebar({
           <p className="text-sm text-slate-400">Loading profile…</p>
         )}
       </div>
+      <ConfirmModal
+        open={confirmLogout}
+        onClose={() => setConfirmLogout(false)}
+        onConfirm={() => void logout()}
+        title="Log out"
+        description="Log out of ViralLens?"
+        confirmLabel="Log out"
+        cancelLabel="Cancel"
+        confirmVariant="primary"
+      />
     </aside>
   );
 }
