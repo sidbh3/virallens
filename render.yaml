@@ -54,11 +54,12 @@ services:
         value: https://api.deploy.com/api/v1
       - key: CHAT_MODEL
         value: deepseek-ai/deepseek-v4.1-flash-1017
-      # Set CLIENT_URL to the real Vercel frontend URL after it is deployed,
-      # e.g. https://virallens.vercel.app — CORS only allows this origin and
-      # the auth cookie is cross-site (SameSite=None in production).
+      # CORS only allows this origin and the auth cookie is cross-site
+      # (SameSite=None in production). This MUST be the real frontend URL:
+      # leaving localhost:3000 here breaks login from Vercel, and a Blueprint
+      # sync on any push overwrites the dashboard value with this one.
       - key: CLIENT_URL
-        value: http://localhost:3000
+        value: https://virallens-mu.vercel.app
       - key: STORAGE_PATH
         value: ./storage
       - key: MAX_FILE_SIZE_MB
