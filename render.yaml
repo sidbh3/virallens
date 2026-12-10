@@ -48,6 +48,14 @@ services:
         value: Xenova/all-MiniLM-L6-v2
       - key: EMBEDDING_DIMENSIONS
         value: "384"
+      - key: RETRIEVAL_CANDIDATES
+        value: "18"
+      - key: RETRIEVAL_PER_DOC_MAX
+        value: "3"
+      - key: CLEANUP_FAILED_AFTER_DAYS
+        value: "7"
+      - key: CLEANUP_INACTIVE_VERSION_AFTER_DAYS
+        value: "30"
       # Chat answers run on Deploy (OpenAI-compatible API).
       - key: CHAT_API_KEY
         sync: false # <-- Deploy secret key; set in the Render dashboard

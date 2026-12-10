@@ -1,5 +1,5 @@
 import { describe, it, expect, vi, beforeEach } from "vitest";
-import { buildCitations, type RetrievedChunk } from "./chat";
+import { buildCitations, capChunksPerDocument, type RetrievedChunk } from "./chat";
 
 vi.mock("./openai", () => ({
   embedText: vi.fn(async () => new Array(1536).fill(0.01)),
@@ -27,5 +27,49 @@ describe("citations (server-side, never LLM-invented)", () => {
     const chunks: RetrievedChunk[] = [];
     expect(chunks.length).toBe(0);
     expect("I couldn't find the answer in your documents.").toContain("couldn't find");
+  });
+});
+
+describe("multi-document retrieval fairness (per-document cap)", () => {
+  const mk = (id: string, doc: string, sim: number): RetrievedChunk => ({
+    id,
+    documentId: doc,
+    filename: `${doc}.pdf`,
+    pageNumber: 1,
+    content: `chunk ${id}`,
+    similarity: sim,
+  });
+
+  it("one document dominating the ranking cannot crowd out the other", () => {
+    // 5 strong chunks from doc A, then 1 weaker chunk from doc B.
+    const chunks = [
+      mk("a1", "doc-a", 0.95),
+      mk("a2", "doc-a", 0.94),
+      mk("a3", "doc-a", 0.93),
+      mk("a4", "doc-a", 0.92),
+      mk("a5", "doc-a", 0.91),
+      mk("b1", "doc-b", 0.5),
+    ];
+    const capped = capChunksPerDocument(chunks, 6, 3);
+    expect(capped.map((c) => c.id)).toEqual(["a1", "a2", "a3", "b1"]);
+    expect(capped.some((c) => c.documentId === "doc-b")).toBe(true);
+  });
+
+  it("a single document keeps the whole budget", () => {
+    const chunks = [mk("a1", "doc-a", 0.9), mk("a2", "doc-a", 0.8), mk("a3", "doc-a", 0.7), mk("a4", "doc-a", 0.6)];
+    expect(capChunksPerDocument(chunks, 6, 3).map((c) => c.id)).toEqual(["a1", "a2", "a3", "a4"]);
+  });
+
+  it("three documents share the budget fairly", () => {
+    const chunks = [
+      mk("a1", "doc-a", 0.95),
+      mk("a2", "doc-a", 0.94),
+      mk("b1", "doc-b", 0.93),
+      mk("b2", "doc-b", 0.92),
+      mk("c1", "doc-c", 0.91),
+      mk("c2", "doc-c", 0.9),
+    ];
+    const capped = capChunksPerDocument(chunks, 6, 3);
+    expect(capped.map((c) => c.id)).toEqual(["a1", "a2", "b1", "b2", "c1", "c2"]);
   });
 });

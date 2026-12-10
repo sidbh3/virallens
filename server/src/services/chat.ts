@@ -39,7 +39,28 @@ Rules you must follow:
 /** pgvector cosine search, scoped to the user AND to active versions only.
  *  A document's chunks are only retrievable when their versionId equals
  *  the document's activeVersionId, so old versions can never leak into an
- *  answer and deleted documents (cascade-deleted chunks) return nothing. */
+ *  answer and deleted documents (cascade-deleted chunks) return nothing.
+ *
+ *  Multi-document fairness: we first fetch a wider candidate pool, then cap
+ *  chunks per document so one document cannot crowd out the others (a
+ *  comparison question needs evidence from every document, not just the
+ *  best-matching one). A single-document question keeps the full topK. */
+export function capChunksPerDocument(chunks: RetrievedChunk[], total: number, perDocMax: number): RetrievedChunk[] {
+  const distinctDocs = new Set(chunks.map((c) => c.documentId)).size;
+  // Fair share per document; a lone document keeps the whole budget.
+  const perDoc = distinctDocs <= 1 ? total : Math.max(1, Math.min(perDocMax, Math.ceil(total / distinctDocs)));
+  const seen = new Map<string, number>();
+  const out: RetrievedChunk[] = [];
+  for (const c of chunks) {
+    const n = seen.get(c.documentId) ?? 0;
+    if (n >= perDoc) continue;
+    seen.set(c.documentId, n + 1);
+    out.push(c);
+    if (out.length >= total) break;
+  }
+  return out;
+}
+
 export async function retrieveChunks(
   userId: string,
   questionEmbedding: number[],
@@ -47,6 +68,7 @@ export async function retrieveChunks(
 ): Promise<RetrievedChunk[]> {
   const topK = opts.topK ?? env.retrievalTopK;
   const minSimilarity = opts.minSimilarity ?? env.retrievalMinSimilarity;
+  const candidates = env.retrievalCandidates;
   const vectorLiteral = `[${questionEmbedding.join(",")}]`;
   const rows = await prisma.$queryRaw<Array<{
     id: string; documentId: string; filename: string; pageNumber: number | null; content: string; similarity: number;
@@ -59,9 +81,10 @@ export async function retrieveChunks(
       AND c."versionId" = d."activeVersionId"
       ${opts.documentIds && opts.documentIds.length ? Prisma.sql`AND c."documentId" IN (${Prisma.join(opts.documentIds.map((id) => Prisma.sql`${id}::uuid`))})` : Prisma.sql``}
     ORDER BY c.embedding <=> ${vectorLiteral}::vector ASC
-    LIMIT ${topK}
+    LIMIT ${candidates}
   `;
-  return rows.filter((r) => r.similarity >= minSimilarity);
+  const filtered = rows.filter((r) => r.similarity >= minSimilarity);
+  return capChunksPerDocument(filtered, topK, env.retrievalPerDocMax);
 }
 
 

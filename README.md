@@ -130,7 +130,7 @@ All responses use `{ success: true, data }` or `{ success: false, error }`. Auth
 
 ## Document versioning strategy
 
-`Document` and `DocumentVersion` are separate tables. Uploading a new version creates a new `DocumentVersion`, extracts/embeds it, and only on full success switches `activeVersionId` inside a transaction. Retrieval joins chunks to `document.activeVersionId`, so old versions can never appear in an answer and versions are never mixed. If the new version fails, the previous version stays active and the document keeps working. **Retention policy (MVP):** old versions' files and chunks are kept (marked inactive, excluded from retrieval) so a rollback is possible; a retention job that deletes superseded versions after N days is a documented next step, not yet implemented.
+`Document` and `DocumentVersion` are separate tables. Uploading a new version creates a new `DocumentVersion`, extracts/embeds it, and only on full success switches `activeVersionId` inside a transaction. Retrieval joins chunks to `document.activeVersionId`, so old versions can never appear in an answer and versions are never mixed. If the new version fails, the previous version stays active and the document keeps working. **Retention policy:** a cleanup job runs once shortly after server startup and then daily — it deletes FAILED documents older than `CLEANUP_FAILED_AFTER_DAYS` (default 7) and inactive versions (READY/FAILED, never PROCESSING/UPLOADED) older than `CLEANUP_INACTIVE_VERSION_AFTER_DAYS` (default 30), including their chunks and stored files. Active versions and READY documents are never touched. The last run is visible in `/api/health` under `cleanup`.
 
 ## Deletion strategy
 
@@ -153,7 +153,8 @@ Covered: chunking sizes/overlap/page numbers/table handling, TXT/CSV/PDF extract
 - Docker, live Postgres/pgvector and live OpenAI were **not** verified in this VM (no Docker, no key, no Postgres). The compose files, migration and code are written for them and must be run once on a machine that has them.
 - Token counting for chunking is approximate (chars/4); chunk sizes stay within a small band of the target.
 - No streaming chat responses (REST request/response only); no OCR for scanned PDFs (see above); no background job queue — processing runs in-process, fire-and-forget, so a server restart drops in-flight processing (the version stays PROCESSING and can be re-triggered by re-uploading).
-- Old document versions are retained (see versioning policy); no S3 driver yet — the `StorageService` interface is ready for one.
+- Multi-document answers use fair retrieval: the server fetches a wider candidate pool (`RETRIEVAL_CANDIDATES`, default 18) and caps chunks per document (`RETRIEVAL_PER_DOC_MAX`, default 3) so one document cannot crowd out the others; a single-document question keeps the full top-K budget.
+- Old document versions are cleaned up by the retention job (see versioning policy); no S3 driver yet — the `StorageService` interface is ready for one.
 - The client upload limit is hard-coded to 20 MB to match the server default; changing `MAX_FILE_SIZE_MB` server-side requires updating the client constant.
 
 ## Trade-offs
@@ -165,7 +166,7 @@ Covered: chunking sizes/overlap/page numbers/table handling, TXT/CSV/PDF extract
 
 ## Features intentionally not implemented
 
-Streaming responses, OCR (Tesseract), S3 storage driver, background job queue, version-retention cleanup job, document sharing/collaboration, admin panel, per-document chat scoping UI beyond `documentIds`, password reset / email verification.
+Streaming responses, OCR (Tesseract), S3 storage driver, background job queue, document sharing/collaboration, admin panel, per-document chat scoping UI beyond `documentIds`, password reset / email verification.
 
 ## Biggest risks
 

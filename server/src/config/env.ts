@@ -56,6 +56,16 @@ export const env = {
   chunkOverlap: num("CHUNK_OVERLAP", 100),
   retrievalTopK: num("RETRIEVAL_TOP_K", 6),
   retrievalMinSimilarity: Number(process.env.RETRIEVAL_MIN_SIMILARITY ?? "0.25"),
+  // Multi-document fairness: how many candidates to fetch before the
+  // per-document cap is applied, and the per-document cap itself.
+  retrievalCandidates: num("RETRIEVAL_CANDIDATES", 18),
+  retrievalPerDocMax: num("RETRIEVAL_PER_DOC_MAX", 3),
+  // Cleanup job (see services/cleanup.ts): FAILED documents older than
+  // this, and inactive versions older than this, are deleted with their
+  // chunks and stored files. Active versions and READY documents are never
+  // touched. 0 disables that part of the cleanup.
+  cleanupFailedAfterDays: num("CLEANUP_FAILED_AFTER_DAYS", 7),
+  cleanupInactiveVersionAfterDays: num("CLEANUP_INACTIVE_VERSION_AFTER_DAYS", 30),
   rateLimitWindowMs: num("RATE_LIMIT_WINDOW_MS", 15 * 60 * 1000),
   rateLimitMax: num("RATE_LIMIT_MAX", 300),
 };

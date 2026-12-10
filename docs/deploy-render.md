@@ -22,7 +22,7 @@ Repo: https://github.com/sidbh3/virallens (branch `master`).
 
 ## 2. Verify the backend
 
-- Open `https://<your-service>.onrender.com/api/health` — expect `{"success":true,"data":{"status":"ok","openaiConfigured":true}}`.
+- Open `https://<your-service>.onrender.com/api/health` — expect `{"success":true,"data":{"status":"ok","aiConfigured":true}}`.
 - `GET /api/auth/me` without a cookie must return `401`.
 - Note the exact backend URL, e.g. `https://virallens-server.onrender.com` — the frontend needs it as `NEXT_PUBLIC_API_URL`.
 

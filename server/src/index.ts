@@ -8,6 +8,7 @@ import { authRouter } from "./routes/auth";
 import { documentsRouter } from "./routes/documents";
 import { chatRouter } from "./routes/chat";
 import { errorHandler } from "./middleware/errorHandler";
+import { runCleanup, cleanupState } from "./services/cleanup";
 
 const app = express();
 // Behind Render's proxy (and any other reverse proxy): trust X-Forwarded-*
@@ -24,12 +25,13 @@ app.get("/api/health", (_req, res) =>
     success: true,
     data: {
       status: "ok",
-      openaiConfigured: Boolean(env.chatApiKey && (env.embeddingProvider === "local" || env.embeddingApiKey)),
+      aiConfigured: Boolean(env.chatApiKey && (env.embeddingProvider === "local" || env.embeddingApiKey)),
       chatConfigured: Boolean(env.chatApiKey),
       embeddingConfigured: env.embeddingProvider === "local" ? true : Boolean(env.embeddingApiKey),
       embeddingProvider: env.embeddingProvider,
       chatModel: env.chatModel,
       embeddingModel: env.embeddingModel,
+      cleanup: { lastRunAt: cleanupState.lastRunAt, lastResult: cleanupState.lastResult },
     },
   })
 );
@@ -49,5 +51,13 @@ app.listen(env.port, () => {
   console.log(`ViralLens server listening on http://localhost:${env.port}`);
   if (!env.chatApiKey) console.warn("[warn] CHAT_API_KEY is not set — chat answers will fail until it is configured.");
   if (env.embeddingProvider === "openai" && !env.embeddingApiKey) console.warn("[warn] EMBEDDING_API_KEY is not set — document processing will fail until it is configured.");
+  // Cleanup job: remove stale FAILED documents and superseded versions so
+  // they do not pile up. Runs once shortly after startup and then daily.
+  // Idempotent, and it never touches READY documents or active versions.
+  const scheduleCleanup = () => {
+    runCleanup().catch((err) => console.error("[cleanup] run failed:", err instanceof Error ? err.message : err));
+  };
+  setTimeout(scheduleCleanup, 60_000);
+  setInterval(scheduleCleanup, 24 * 60 * 60 * 1000);
 });
 export default app;
