@@ -1,0 +1,29 @@
+import express from "express";
+import cors from "cors";
+import helmet from "helmet";
+import cookieParser from "cookie-parser";
+import rateLimit from "express-rate-limit";
+import { env } from "./config/env";
+import { authRouter } from "./routes/auth";
+import { documentsRouter } from "./routes/documents";
+import { chatRouter } from "./routes/chat";
+import { errorHandler } from "./middleware/errorHandler";
+
+const app = express();
+app.use(helmet());
+app.use(cors({ origin: env.clientUrl, credentials: true }));
+app.use(express.json({ limit: "1mb" }));
+app.use(cookieParser());
+app.use(rateLimit({ windowMs: env.rateLimitWindowMs, max: env.rateLimitMax, standardHeaders: true, legacyHeaders: false }));
+
+app.get("/api/health", (_req, res) => res.json({ success: true, data: { status: "ok", openaiConfigured: Boolean(env.openaiApiKey) } }));
+app.use("/api/auth", authRouter);
+app.use("/api/documents", documentsRouter);
+app.use("/api/chat", chatRouter);
+app.use(errorHandler);
+
+app.listen(env.port, () => {
+  console.log(`ViralLens server listening on http://localhost:${env.port}`);
+  if (!env.openaiApiKey) console.warn("[warn] OPENAI_API_KEY is not set — document processing and chat will fail until it is configured.");
+});
+export default app;
