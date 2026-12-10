@@ -41,11 +41,19 @@ services:
       - key: JWT_EXPIRES_IN
         value: 7d
       - key: OPENAI_API_KEY
-        sync: false # <-- set in the Render dashboard; RAG fails without it
+        sync: false # <-- embeddings (OpenAI); set in the Render dashboard
       - key: OPENAI_EMBEDDING_MODEL
         value: text-embedding-3-small
       - key: OPENAI_CHAT_MODEL
         value: gpt-4o-mini
+      # Chat answers run on Deploy (OpenAI-compatible API) — its catalogue
+      # has no embedding model, so embeddings stay on OpenAI above.
+      - key: CHAT_API_KEY
+        sync: false # <-- Deploy secret key; set in the Render dashboard
+      - key: CHAT_BASE_URL
+        value: https://api.deploy.com/api/v1
+      - key: CHAT_MODEL
+        value: deepseek-ai/deepseek-v4.1-flash-1017
       # Set CLIENT_URL to the real Vercel frontend URL after it is deployed,
       # e.g. https://virallens.vercel.app — CORS only allows this origin and
       # the auth cookie is cross-site (SameSite=None in production).

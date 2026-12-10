@@ -1,29 +1,54 @@
 import OpenAI from "openai";
-import { env, requireOpenAIKey } from "../config/env";
+import { env, requireChatKey, requireEmbeddingKey } from "../config/env";
 
-let client: OpenAI | null = null;
+// Two separate OpenAI-compatible clients: chat answers and embeddings can
+// run on different providers (deployed: Deploy for chat, OpenAI for
+// embeddings — Deploy's catalogue has no embedding model).
+let chatClient: OpenAI | null = null;
+let embeddingClient: OpenAI | null = null;
+
+export function getChatClient(): OpenAI {
+  if (!chatClient) {
+    chatClient = new OpenAI({
+      apiKey: requireChatKey(),
+      baseURL: env.chatBaseUrl || undefined,
+    });
+  }
+  return chatClient;
+}
+
+export function getEmbeddingClient(): OpenAI {
+  if (!embeddingClient) {
+    embeddingClient = new OpenAI({
+      apiKey: requireEmbeddingKey(),
+      baseURL: env.embeddingBaseUrl || undefined,
+    });
+  }
+  return embeddingClient;
+}
+
+/** Backwards-compatible alias (single-provider setups). */
 export function getOpenAI(): OpenAI {
-  if (!client) client = new OpenAI({ apiKey: requireOpenAIKey() });
-  return client;
+  return getChatClient();
 }
 
 export async function embedTexts(texts: string[]): Promise<number[][]> {
-  const openai = getOpenAI();
+  const client = getEmbeddingClient();
   const out: number[][] = [];
-  // OpenAI caps a single embeddings request; batch in groups of 100.
+  // Providers cap a single embeddings request; batch in groups of 100.
   for (let i = 0; i < texts.length; i += 100) {
     const batch = texts.slice(i, i + 100);
     let res;
     try {
-      res = await openai.embeddings.create({ model: env.openaiEmbeddingModel, input: batch });
+      res = await client.embeddings.create({ model: env.embeddingModel, input: batch });
     } catch (err) {
-      throw new Error(`Embedding generation failed: ${err instanceof Error ? err.message : "OpenAI error"}`);
+      throw new Error(`Embedding generation failed: ${err instanceof Error ? err.message : "Embedding provider error"}`);
     }
     for (const item of res.data) {
       if (item.embedding.length !== env.embeddingDimensions) {
         throw new Error(
           `Embedding dimension mismatch: got ${item.embedding.length}, expected ${env.embeddingDimensions}. ` +
-            `Check OPENAI_EMBEDDING_MODEL / EMBEDDING_DIMENSIONS.`
+            `Check EMBEDDING_MODEL / EMBEDDING_DIMENSIONS.`
         );
       }
       out.push(item.embedding);
@@ -37,10 +62,10 @@ export async function embedText(text: string): Promise<number[]> {
 }
 
 export async function chatComplete(systemPrompt: string, userPrompt: string): Promise<string> {
-  const openai = getOpenAI();
+  const client = getChatClient();
   try {
-    const res = await openai.chat.completions.create({
-      model: env.openaiChatModel,
+    const res = await client.chat.completions.create({
+      model: env.chatModel,
       temperature: 0,
       messages: [
         { role: "system", content: systemPrompt },
@@ -49,6 +74,6 @@ export async function chatComplete(systemPrompt: string, userPrompt: string): Pr
     });
     return res.choices[0]?.message?.content?.trim() ?? "";
   } catch (err) {
-    throw new Error(`Answer generation failed: ${err instanceof Error ? err.message : "OpenAI error"}`);
+    throw new Error(`Answer generation failed: ${err instanceof Error ? err.message : "Chat provider error"}`);
   }
 }

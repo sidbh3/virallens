@@ -14,17 +14,31 @@ function num(name: string, fallback: number): number {
   return n;
 }
 
-/** Validated at startup. OPENAI_API_KEY is required only when the RAG
- *  pipeline runs — the server boots without it so auth/documents can be
- *  exercised, but any embedding/chat call fails with a clear error. */
+/** Validated at startup. AI keys are required only when the RAG pipeline
+ *  runs — the server boots without them so auth/documents can be exercised,
+ *  but any embedding/chat call fails with a clear error.
+ *
+ *  Chat and embeddings are separate clients so they can run on different
+ *  providers. Defaults keep the original single-provider setup (everything
+ *  on OPENAI_API_KEY). The deployed setup uses Deploy (OpenAI-compatible API)
+ *  for chat and OpenAI for embeddings, because Deploy's model catalogue has
+ *  no embedding model. */
 export const env = {
   databaseUrl: required("DATABASE_URL"),
   jwtSecret: required("JWT_SECRET"),
   jwtExpiresIn: process.env.JWT_EXPIRES_IN || "7d",
   cookieName: process.env.COOKIE_NAME || "virallens_token",
   openaiApiKey: process.env.OPENAI_API_KEY || "",
-  openaiEmbeddingModel: process.env.OPENAI_EMBEDDING_MODEL || "text-embedding-3-small",
-  openaiChatModel: process.env.OPENAI_CHAT_MODEL || "gpt-4o-mini",
+  // Chat provider (answers). Falls back to OPENAI_API_KEY / OPENAI_CHAT_MODEL.
+  chatApiKey: process.env.CHAT_API_KEY || process.env.OPENAI_API_KEY || "",
+  chatBaseUrl: process.env.CHAT_BASE_URL || "",
+  chatModel: process.env.CHAT_MODEL || process.env.OPENAI_CHAT_MODEL || "gpt-4o-mini",
+  // Embedding provider (document + question vectors). Falls back to OPENAI_*.
+  embeddingApiKey: process.env.EMBEDDING_API_KEY || process.env.OPENAI_API_KEY || "",
+  embeddingBaseUrl: process.env.EMBEDDING_BASE_URL || "",
+  embeddingModel: process.env.EMBEDDING_MODEL || process.env.OPENAI_EMBEDDING_MODEL || "text-embedding-3-small",
+  openaiEmbeddingModel: process.env.EMBEDDING_MODEL || process.env.OPENAI_EMBEDDING_MODEL || "text-embedding-3-small",
+  openaiChatModel: process.env.CHAT_MODEL || process.env.OPENAI_CHAT_MODEL || "gpt-4o-mini",
   embeddingDimensions: num("EMBEDDING_DIMENSIONS", 1536),
   port: num("PORT", 4000),
   clientUrl: process.env.CLIENT_URL || "http://localhost:3000",
@@ -39,11 +53,25 @@ export const env = {
   rateLimitMax: num("RATE_LIMIT_MAX", 300),
 };
 
-export function requireOpenAIKey(): string {
-  if (!env.openaiApiKey) {
+export function requireChatKey(): string {
+  if (!env.chatApiKey) {
     throw new Error(
-      "OPENAI_API_KEY is not configured. Set it in the server environment (see .env.example) to use document processing and chat."
+      "CHAT_API_KEY (or OPENAI_API_KEY) is not configured. Set it in the server environment (see .env.example) to use chat."
     );
   }
-  return env.openaiApiKey;
+  return env.chatApiKey;
+}
+
+export function requireEmbeddingKey(): string {
+  if (!env.embeddingApiKey) {
+    throw new Error(
+      "EMBEDDING_API_KEY (or OPENAI_API_KEY) is not configured. Set it in the server environment (see .env.example) to use document processing."
+    );
+  }
+  return env.embeddingApiKey;
+}
+
+/** Backwards-compatible alias: the shared fallback key. */
+export function requireOpenAIKey(): string {
+  return requireChatKey();
 }

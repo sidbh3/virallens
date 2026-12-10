@@ -19,7 +19,19 @@ app.use(express.json({ limit: "1mb" }));
 app.use(cookieParser());
 app.use(rateLimit({ windowMs: env.rateLimitWindowMs, max: env.rateLimitMax, standardHeaders: true, legacyHeaders: false }));
 
-app.get("/api/health", (_req, res) => res.json({ success: true, data: { status: "ok", openaiConfigured: Boolean(env.openaiApiKey) } }));
+app.get("/api/health", (_req, res) =>
+  res.json({
+    success: true,
+    data: {
+      status: "ok",
+      openaiConfigured: Boolean(env.chatApiKey && env.embeddingApiKey),
+      chatConfigured: Boolean(env.chatApiKey),
+      embeddingConfigured: Boolean(env.embeddingApiKey),
+      chatModel: env.chatModel,
+      embeddingModel: env.embeddingModel,
+    },
+  })
+);
 app.use("/api/auth", authRouter);
 app.use("/api/documents", documentsRouter);
 app.use("/api/chat", chatRouter);
@@ -27,6 +39,7 @@ app.use(errorHandler);
 
 app.listen(env.port, () => {
   console.log(`ViralLens server listening on http://localhost:${env.port}`);
-  if (!env.openaiApiKey) console.warn("[warn] OPENAI_API_KEY is not set — document processing and chat will fail until it is configured.");
+  if (!env.chatApiKey) console.warn("[warn] CHAT_API_KEY is not set — chat answers will fail until it is configured.");
+  if (!env.embeddingApiKey) console.warn("[warn] EMBEDDING_API_KEY is not set — document processing will fail until it is configured.");
 });
 export default app;
