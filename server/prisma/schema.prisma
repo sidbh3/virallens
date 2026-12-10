@@ -1,0 +1,121 @@
+// ViralLens — Prisma schema. PostgreSQL + pgvector.
+// The `embedding` column is declared Unsupported("vector(1536)") because
+// Prisma has no native vector type; it is created by the SQL migration
+// (see prisma/migrations/*/migration.sql) which enables the `vector`
+// extension and adds an ivfflat index. All vector reads/writes go through
+// $queryRaw / $executeRaw with explicit casts.
+generator client {
+  provider = "prisma-client-js"
+}
+
+datasource db {
+  provider = "postgresql"
+  url      = env("DATABASE_URL")
+}
+
+enum DocumentStatus {
+  UPLOADED
+  PROCESSING
+  READY
+  FAILED
+}
+
+model User {
+  id           String         @id @default(uuid()) @db.Uuid
+  email        String         @unique
+  name         String
+  passwordHash String
+  createdAt    DateTime       @default(now())
+  updatedAt    DateTime       @updatedAt
+  documents    Document[]
+  conversations Conversation[]
+
+  @@index([email])
+}
+
+model Document {
+  id              String            @id @default(uuid()) @db.Uuid
+  userId          String            @db.Uuid
+  user            User              @relation(fields: [userId], references: [id], onDelete: Cascade)
+  filename        String
+  originalName    String
+  mimeType        String
+  fileSize        Int
+  status          DocumentStatus    @default(UPLOADED)
+  errorMessage    String?
+  activeVersionId String?           @unique @db.Uuid
+  activeVersion   DocumentVersion?  @relation("ActiveVersion", fields: [activeVersionId], references: [id], onDelete: SetNull)
+  versions        DocumentVersion[] @relation("DocumentVersions")
+  chunks          DocumentChunk[]
+  createdAt       DateTime          @default(now())
+  updatedAt       DateTime          @updatedAt
+
+  @@index([userId])
+  @@index([activeVersionId])
+}
+
+model DocumentVersion {
+  id           String          @id @default(uuid()) @db.Uuid
+  documentId   String          @db.Uuid
+  document     Document        @relation("DocumentVersions", fields: [documentId], references: [id], onDelete: Cascade)
+  activeFor    Document?       @relation("ActiveVersion")
+  version      Int
+  storageKey   String
+  fileSize     Int
+  status       DocumentStatus  @default(UPLOADED)
+  errorMessage String?
+  pageCount    Int?
+  scannedPages Int             @default(0)
+  chunks       DocumentChunk[]
+  createdAt    DateTime        @default(now())
+
+  @@unique([documentId, version])
+  @@index([documentId])
+}
+
+model DocumentChunk {
+  id          String          @id @default(uuid()) @db.Uuid
+  userId      String          @db.Uuid
+  documentId  String          @db.Uuid
+  document    Document        @relation(fields: [documentId], references: [id], onDelete: Cascade)
+  versionId   String          @db.Uuid
+  version     DocumentVersion @relation(fields: [versionId], references: [id], onDelete: Cascade)
+  content     String
+  // pgvector column, created in the migration. Prisma type is Unsupported,
+  // so this field is never read/written through the generated client.
+  embedding   Unsupported("vector(1536)")?
+  pageNumber  Int?
+  chunkIndex  Int
+  createdAt   DateTime        @default(now())
+
+  @@index([userId])
+  @@index([documentId])
+  @@index([versionId])
+  @@index([documentId, versionId])
+}
+
+model Conversation {
+  id        String        @id @default(uuid()) @db.Uuid
+  userId    String        @db.Uuid
+  user      User          @relation(fields: [userId], references: [id], onDelete: Cascade)
+  title     String        @default("New chat")
+  messages  ChatMessage[]
+  createdAt DateTime      @default(now())
+  updatedAt DateTime      @updatedAt
+
+  @@index([userId])
+}
+
+model ChatMessage {
+  id             String       @id @default(uuid()) @db.Uuid
+  conversationId String       @db.Uuid
+  conversation   Conversation @relation(fields: [conversationId], references: [id], onDelete: Cascade)
+  role           String // "user" | "assistant"
+  content        String
+  // Citations are stored as JSON so a deleted document's references can be
+  // voided without losing the message text. Shape: Citation[] (see chat service).
+  citations      Json?
+  createdAt      DateTime     @default(now())
+
+  @@index([conversationId])
+}
