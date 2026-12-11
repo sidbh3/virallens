@@ -24,7 +24,7 @@ Repo: https://github.com/sidbh3/virallens (branch `master`).
 
 - Open `https://<your-service>.onrender.com/api/health` — expect `{"success":true,"data":{"status":"ok","aiConfigured":true}}`.
 - `GET /api/auth/me` without a cookie must return `401`.
-- Note the exact backend URL, e.g. `https://virallens-server.onrender.com` — the frontend needs it as `NEXT_PUBLIC_API_URL`.
+- Note the exact backend URL, e.g. `https://virallens-server.onrender.com` — the frontend needs it as `API_ORIGIN` (see step 4).
 
 ## 3. Point the backend at the frontend (CORS + cookies)
 
@@ -35,14 +35,16 @@ In Render → `virallens-server` → **Environment**, set:
 | `CLIENT_URL` | Your Vercel URL, e.g. `https://virallens.vercel.app` (no trailing slash) |
 | `CHAT_API_KEY` | Your Deploy secret key, if not set during Blueprint apply |
 
-Then **Manual Deploy → Deploy latest commit** (env changes need a restart/redeploy to take effect). Login cookies are `SameSite=None; Secure` in production, so they work cross-site between Vercel and Render; `trust proxy` is enabled in the server.
+Then **Manual Deploy → Deploy latest commit** (env changes need a restart/redeploy to take effect). Login cookies are `SameSite=None; Secure` in production; the frontend calls the API same-origin through a Vercel rewrite (see step 4), so the cookie is first-party and works even in browsers that block third-party cookies. `trust proxy` is enabled in the server.
 
 ## 4. Deploy the frontend on Vercel
 
 1. Vercel dashboard → Add New → Project → import `sidbh3/virallens`.
 2. **Root Directory: `client`** (important — the repo is a monorepo; without this Vercel builds the wrong thing).
 3. Framework preset: Next.js. Build command `npm run build` (default).
-4. Environment variable: `NEXT_PUBLIC_API_URL` = `https://<your-service>.onrender.com/api`.
+4. Environment variables (both are needed at build time — a change needs a redeploy):
+   - `NEXT_PUBLIC_API_URL` = `/api` — the browser calls the API same-origin; `client/next.config.js` rewrites `/api/*` to the backend. Do NOT point this at the Render URL: a direct cross-site API URL makes the auth cookie third-party, and browsers blocking third-party cookies then reject it (login succeeds, `/auth/me` 401s, dashboard hangs on "Loading…").
+   - `API_ORIGIN` = `https://<your-service>.onrender.com` — the rewrite destination.
 5. Deploy. Then go back to step 3 and set `CLIENT_URL` to the Vercel URL you got, and redeploy the Render service.
 
 ## 5. Smoke-test the live app

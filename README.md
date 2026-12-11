@@ -86,7 +86,7 @@ npx prisma migrate deploy
 npm run dev    # http://localhost:4000
 # 3. Client (new terminal)
 cd client && npm install
-echo "NEXT_PUBLIC_API_URL=http://localhost:4000/api" > .env.local
+echo "NEXT_PUBLIC_API_URL=/api" > .env.local
 npm run dev    # http://localhost:3000
 ```
 
