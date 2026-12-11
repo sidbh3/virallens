@@ -86,7 +86,15 @@ export async function uploadVersionHandler(req: AuthRequest, res: Response) {
   // Old version stays active until the new one succeeds (see processVersion).
   await prisma.document.update({ where: { id: doc.id }, data: { status: "PROCESSING" } });
   void processVersion(version.id);
-  return ok(res, { version: { id: version.id, version: version.version, status: version.status } }, 201);
+  // Return the updated document (same shape as the upload and get endpoints),
+  // so the client can swap it into its list. Returning only `{ version }` here
+  // used to crash the dashboard: the client read `document.id` of undefined.
+  const updated = await prisma.document.findUnique({
+    where: { id: doc.id },
+    include: { versions: { orderBy: { version: "desc" } } },
+  });
+  if (!updated) throw notFound("Document not found");
+  return ok(res, { document: publicDocument(updated) }, 201);
 }
 
 export async function deleteHandler(req: AuthRequest, res: Response) {

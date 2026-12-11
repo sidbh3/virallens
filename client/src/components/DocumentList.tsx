@@ -113,7 +113,13 @@ export default function DocumentList({ refreshSignal = 0 }: DocumentListProps) {
     setActionError(null);
     try {
       const { document } = await uploadNewVersion(targetId, file);
-      setDocuments((prev) => prev.map((d) => (d.id === document.id ? document : d)));
+      // The server returns the updated document; if a future response ever
+      // omits it, refetch instead of crashing on `document.id`.
+      if (document) {
+        setDocuments((prev) => prev.map((d) => (d.id === document.id ? document : d)));
+      } else {
+        await fetchDocs(false);
+      }
     } catch (err) {
       setActionError(err instanceof Error ? err.message : "Version upload failed");
     } finally {
